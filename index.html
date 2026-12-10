@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2027年のタロット</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root { --night:#15112b; --ink:#2a2140; --paper:#efe6d2; --gold:#c9a45c; --mist:#b8b0d0; }
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100vh;
+  background: radial-gradient(ellipse at 50% 0%, #2b2257 0%, var(--night) 60%);
+  color: var(--paper);
+  font-family: "Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif;
+  line-height: 1.9;
+  display: flex; flex-direction: column; align-items: center;
+  padding: 40px 20px 60px; text-align: center;
+}
+h1 { font-size: 1.5rem; letter-spacing: .15em; margin: 0 0 6px; font-weight: 700; }
+.lead { color: var(--mist); margin: 0 0 32px; font-size: .95rem; }
+
+.card { width:220px; height:360px; perspective:1000px; cursor:pointer; border:0; background:none; padding:0; }
+.card:focus-visible { outline:2px solid var(--gold); outline-offset:6px; }
+.inner { position:relative; width:100%; height:100%; transform-style:preserve-3d; transition:transform .9s cubic-bezier(.3,.7,.2,1); }
+.card.flipped .inner { transform: rotateY(180deg); }
+.face { position:absolute; inset:0; backface-visibility:hidden; border-radius:12px; border:2px solid var(--gold); display:flex; flex-direction:column; align-items:center; justify-content:center; }
+.back {
+  background:
+    radial-gradient(circle at 50% 50%, var(--gold) 0 5px, transparent 6px),
+    repeating-conic-gradient(from 0deg at 50% 50%, #2a2160 0 15deg, #1d1745 15deg 30deg);
+  box-shadow: inset 0 0 0 10px var(--night), inset 0 0 0 11px var(--gold), 0 10px 30px rgba(0,0,0,.5);
+}
+.front { background:var(--paper); color:var(--ink); transform:rotateY(180deg); box-shadow:0 10px 30px rgba(0,0,0,.5); }
+.front .content { display:flex; flex-direction:column; align-items:center; }
+.card.reversed .front .content { transform: rotate(180deg); }
+.roman { font-size:1.1rem; letter-spacing:.2em; color:#7a6330; }
+.symbol { font-size:4.5rem; line-height:1.3; }
+.name-ja { font-size:1.4rem; font-weight:700; }
+.name-en { font-size:.8rem; color:#6d6385; letter-spacing:.08em; }
+
+.hint { margin-top:24px; color:var(--mist); font-size:.9rem; }
+
+.result { max-width:30rem; width:100%; margin-top:36px; display:none; }
+.result.show { display:block; }
+.position { color:var(--mist); font-size:.9rem; margin:0; }
+.charm { font-size:1.7rem; font-weight:700; color:var(--gold); line-height:1.6; margin:4px 0 28px; }
+.block { text-align:left; margin-bottom:22px; }
+.block h2 { font-size:.9rem; font-weight:400; color:var(--mist); margin:0 0 2px; }
+.block p { margin:0; }
+.actions { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:28px; }
+.btn { background:none; color:var(--gold); border:1px solid var(--gold); border-radius:999px; padding:8px 26px; font:inherit; cursor:pointer; }
+.btn:hover { background:rgba(201,164,92,.15); }
+.btn.primary { background:var(--gold); color:var(--night); }
+.btn.primary:hover { background:#d8b774; }
+.btn:focus-visible { outline:2px solid var(--paper); outline-offset:3px; }
+.note { color:var(--mist); font-size:.8rem; margin-top:12px; min-height:1.4em; }
+
+@media (prefers-reduced-motion: reduce) { .inner { transition:none; } }
+</style>
+</head>
+<body>
+
+<h1>2027年のタロット</h1>
+<p class="lead">心の中で来年のことを思い浮かべながら、カードを引いてください。</p>
+
+<button class="card" id="card" aria-label="カードを引く">
+  <div class="inner">
+    <div class="face back"></div>
+    <div class="face front">
+      <div class="content">
+        <div class="roman" id="roman"></div>
+        <div class="symbol" id="symbol"></div>
+        <div class="name-ja" id="nameJa"></div>
+        <div class="name-en" id="nameEn"></div>
+      </div>
+    </div>
+  </div>
+</button>
+<p class="hint" id="hint">カードをタップして引く</p>
+
+<section class="result" id="result" aria-live="polite">
+  <p class="position" id="position"></p>
+  <p class="charm" id="charm"></p>
+  <div class="block"><h2>来年の流れ</h2><p id="flow"></p></div>
+  <div class="block"><h2>心がけ</h2><p id="tip"></p></div>
+  <div class="actions">
+    <button class="btn primary" id="save">お守りを画像で保存</button>
+    <button class="btn" id="again">もう一度引く</button>
+  </div>
+  <p class="note" id="note"></p>
+</section>
+
+<script>
+// u = 正位置, v = 逆位置 ／ 各 [お守りの一言, 来年の流れ, 心がけ]
+const CARDS = [
+{r:"0",s:"🌱",ja:"愚者",en:"The Fool",
+ u:["風は、足もとから変わる。","まだ地図のない朝に、あなたは靴ひもを結ぶ。行き先は歩くほどに輪郭をもち、道は、踏んだところから道になる。","年のはじめに、ひとつだけ新しいことを。"],
+ v:["迷う日も、旅のうち。","地図を広げては閉じる朝もあるでしょう。けれど立ち止まった足もとにも、風は吹いている。急がなくても、道はあなたを待っている。","決める前に、一晩だけ眠る。"]},
+{r:"I",s:"✨",ja:"魔術師",en:"The Magician",
+ u:["手のひらに、もう星がある。","ほしいものは遠くにあるようで、いつも指先にある。言葉も、時間も、まなざしも。ひとつ握れば、物語は動き出す。","やりたいことを、一行で書き出す。"],
+ v:["灯りは、ひとつで足りる。","あれもこれもと火を灯すと、光は散ってしまう。ひとつの炎を囲めば、夜は思いのほか明るい。","来年やらないことを、ひとつ決める。"]},
+{r:"II",s:"🌙",ja:"女教皇",en:"The High Priestess",
+ u:["静けさの底に、答えがある。","水面が凪ぐと、底の石が見えてくる。急いで尋ねなくても、あなたの内側はもう知っている。耳をすませる一年に。","一日五分、何もせず座る時間をつくる。"],
+ v:["霧の日は、足もとだけ見て。","遠くが見えない朝は、人の声がやけに大きく聞こえる。けれど羅針盤は、あなたの胸の中にある。霧はいつか、必ず晴れる。","決めかねることは、紙に書いて眺める。"]},
+{r:"III",s:"🌸",ja:"女帝",en:"The Empress",
+ u:["咲くものは、咲くべき時に。","まいた種に、やわらかな雨が降る。大切に育てたものが、かたちになる一年。受け取ることも、あなたの仕事です。","もらった親切を、素直に受け取る。"],
+ v:["与える前に、満ちていい。","誰かの庭ばかり耕して、自分の土が乾いていないか。器が満ちてこそ、あふれた分が人を潤す。","週に一度、自分だけの時間を予約する。"]},
+{r:"IV",s:"🏛",ja:"皇帝",en:"The Emperor",
+ u:["根を張る者が、空を持つ。","大きな木は、風の強い日ほど静かに立っている。築いてきた土台が、あなたを支える一年。守るものがあるほど、人は強くなれる。","続けていることを、ひとつ数字で記録する。"],
+ v:["握りしめた手を、ひらく。","守ろうとするほど、こわばる日もある。けれど城壁は、扉があってこそ城になる。ゆるめた分だけ、風が通る。","人の意見をひとつ、最後まで聞く。"]},
+{r:"V",s:"🔔",ja:"教皇",en:"The Hierophant",
+ u:["古い灯りが、道を照らす。","先を歩いた人の言葉が、ふいに胸にしみる年。学ぶことは遠回りではなく、近道になる。信じられる縁を大切に。","尊敬する人に、ひとこと連絡する。"],
+ v:["決まりより、鼓動を。","正しいとされる道が、自分には合わない日もある。借りものの地図を畳んで、足に合う靴を探していい。","「そうすべき」を、ひとつ手放す。"]},
+{r:"VI",s:"💞",ja:"恋人",en:"The Lovers",
+ u:["心が向くほうへ、まっすぐ。","出会いも選択も、あなたの心が静かに頷くほうへ。ふたつの道のあいだで、本当の願いが輪郭を持つ。選んだ道が、あなたの答えになる。","選ぶ前に、「どちらが楽しみか」を自分に聞く。"],
+ v:["本音は、言葉にして届く。","言わなかった言葉が、小さな距離を生む日。けれど、ことばは橋になる。ぎこちなくても、伝えた分だけ近づける。","大切な人に、ありがとうをひとつ伝える。"]},
+{r:"VII",s:"🛞",ja:"戦車",en:"The Chariot",
+ u:["風を味方に、走り出す。","追い風の一年。迷いを乗せたままでも、車輪は回り出す。進むうちに、目的地はますます鮮やかになる。","目標を、今月の一歩に分ける。"],
+ v:["手綱を、一度ゆるめて。","急ぐほどに、景色が流れてしまう日。立ち止まって空を見れば、進む方向は静かに定まる。遠回りも、ちゃんと道のうち。","動く前に、行き先を紙に書く。"]},
+{r:"VIII",s:"🦁",ja:"力",en:"Strength",
+ u:["やさしさは、いちばん強い。","獣をなだめるのは、力ではなく、おだやかな手。粘り強く向き合うほど、むずかしかったものがなついてくる一年。","苛立ったら、深呼吸を三つ。"],
+ v:["弱さも、あなたの一部。","自信が小さくなる夜もある。でも、震える手で灯したあかりも、ちゃんと明るい。認めた日から、力は戻ってくる。","できたことを、夜にひとつ数える。"]},
+{r:"IX",s:"🏮",ja:"隠者",en:"The Hermit",
+ u:["ひとりの夜に、星が増える。","静かな時間のなかで、本当に大切なものが見えてくる年。灯りを高く掲げれば、あとから来る誰かの道にもなる。","月に一度、ひとりで過ごす時間をつくる。"],
+ v:["灯りは、分け合えば減らない。","ひとりでいる時間が、少し長くなりすぎていないか。ことばを分ければ、闇はいっそうやわらぐ。","気になっている人に、短いメッセージを送る。"]},
+{r:"X",s:"☸",ja:"運命の輪",en:"Wheel of Fortune",
+ u:["めぐる風に、身をまかせて。","季節が変わるように、流れが変わる一年。ふいに訪れる好機を、軽やかな足どりで迎えよう。","誘われたことに、一度は「はい」と言ってみる。"],
+ v:["止まない雨は、ない。","歯車がかみ合わない時期があっても、輪はまた回る。底に着いたら、あとは上がるだけ。待つことも、力です。","うまくいかない日は、早めに眠る。"]},
+{r:"XI",s:"⚖",ja:"正義",en:"Justice",
+ u:["まっすぐな心が、道しるべ。","誠実に重ねてきたものが、静かに報われる一年。天秤は、あなたの手で釣り合っていく。","迷ったら、「胸を張れるほう」を選ぶ。"],
+ v:["片側だけ、見ていないか。","見る角度を変えれば、同じ景色が違って見える。もう一方の声に耳を傾けたとき、公平なあなたが戻ってくる。","決める前に、反対の立場で考えてみる。"]},
+{r:"XII",s:"🔄",ja:"吊るされた男",en:"The Hanged Man",
+ u:["逆さまにして、見えるもの。","動けない時間は、世界を違う角度から見る時間。待つことで、手放せるものと、ひらけるものがある。","いつもと違う道で、帰ってみる。"],
+ v:["待つのは、もう十分かも。","静かに耐えてきた日々に、ひと区切り。心が動きたがっているなら、そっと背中を押していい。","先延ばしにしてきたことを、ひとつ動かす。"]},
+{r:"XIII",s:"🌅",ja:"死神",en:"Death",
+ u:["終わりは、朝のはじまり。","ひとつの扉が閉まる音は、次の扉が開く音。区切りをつけた分だけ、あたらしい風が入ってくる。","手放すものを、ひとつ選んで片づける。"],
+ v:["変わることを、こわがらないで。","去りゆくものにすがりたい夜もある。けれど季節は、あなたを置いていかない。ゆっくりでいい、春はちゃんと来る。","変えたいことを、ほんの少しだけ変える。"]},
+{r:"XIV",s:"🌊",ja:"節制",en:"Temperance",
+ u:["ほどよさが、いちばん美しい。","ふたつの水を混ぜるように、心と暮らしが整っていく一年。急がず、ちょうどいい速さが、あなたを運ぶ。","朝晩のルーティンを、ひとつ整える。"],
+ v:["波があっても、整えなおせる。","揺れる日が続いても、杯の水はまた澄む。休むことも、整えることのうち。","予定を、ひとつ減らす。"]},
+{r:"XV",s:"⛓",ja:"悪魔",en:"The Devil",
+ u:["鎖は、思うより軽い。","欲や執着も、あなたの大切な一部。何に引かれているかに気づいたとき、鎖はやさしく緩み始める。","やめたい習慣を、ひとつ書き出す。"],
+ v:["扉は、最初から開いている。","縛っていたものから、自由になれる年。気づいた者から、そっと外へ出られる。身軽になった足は、思いのほか速い。","離れたいものから、一日だけ距離を置く。"]},
+{r:"XVI",s:"⚡",ja:"塔",en:"The Tower",
+ u:["崩れた先に、空がある。","思いがけない変化は、風通しのための嵐。壊れたのは、本当は重たかった荷物。そこから見える空は、きっとひろい。","予定が崩れたら、「ここから何ができる」と考える。"],
+ v:["ひびに、早めの灯りを。","気になっている小さなほころびに、そっと手を当てる年。早く気づけば、大きな嵐にはならない。","後回しにしている修繕を、ひとつ片づける。"]},
+{r:"XVII",s:"⭐",ja:"星",en:"The Star",
+ u:["願いは、夜空でいちばん静か。","暗い夜をくぐった人に、星はいっそう明るい。希望は大きくなくていい。小さな光を信じるほど、道はやさしく見えてくる。","願いごとを、声に出して言ってみる。"],
+ v:["見えなくても、星はそこに。","雲の向こうにも、光はちゃんとある。遠い夢より、足もとの小さなよろこびを集める一年に。","今日うれしかったことを、ひとつ書く。"]},
+{r:"XVIII",s:"🌕",ja:"月",en:"The Moon",
+ u:["ゆらぐ夜は、ゆらいだままで。","影が長く、輪郭がぼやける一年。結論を急がなくていい。月は満ち欠けしながら、必ず満ちてくる。","不安は、夜でなく朝に考える。"],
+ v:["霧は、朝にほどける。","隠れていたものが、やわらかな光のなかで姿を見せる。わからなかった気持ちも、ようやく言葉になる。","気づいたことを、そのままメモする。"]},
+{r:"XIX",s:"☀",ja:"太陽",en:"The Sun",
+ u:["あなたが、ひだまりになる。","努力が光をおび、笑顔が増える一年。あなたの明るさが、まわりの人の道まで照らしていく。","うれしい報告を、人に伝える。"],
+ v:["曇りの日も、日は昇る。","元気が出にくい日は、雲の上で太陽が待っているだけ。ゆっくり顔を上げれば、光はまたそこにある。","日の光を、五分浴びる。"]},
+{r:"XX",s:"📯",ja:"審判",en:"Judgement",
+ u:["呼ぶ声に、答えるとき。","過ぎた日々が、いま、力になる。もう一度ひらく扉の前で、あなたは以前より、ずっと強い。","昔あきらめたことを、少しだけ再開する。"],
+ v:["過去を、そっと手放して。","ふり返るたびに足が重くなる日は、自分を許す練習のとき。許した分だけ、前が軽くなる。","自分に「よくやった」と言う。"]},
+{r:"XXI",s:"🌍",ja:"世界",en:"The World",
+ u:["円は、ひとまず閉じる。","ここまで歩いた道のりが、ひとつのかたちになる一年。ゴールのようで、あたらしい地平の入口でもある。","来年の自分に、手紙を書く。"],
+ v:["最後のひとかけらを、丁寧に。","あと一歩で届きそうな感覚は、仕上げの合図。急がず整えたとき、円はやさしく閉じる。","途中のものを、ひとつ完成させる。"]}
+];
+
+const $ = id => document.getElementById(id);
+const card = $("card");
+let drawn = false, current = null;
+
+function draw() {
+  if (drawn) return;
+  drawn = true;
+  const c = CARDS[Math.floor(Math.random() * CARDS.length)];
+  const reversed = Math.random() < 0.5;
+  const t = reversed ? c.v : c.u;
+  current = { c, reversed, t };
+
+  $("roman").textContent = c.r;
+  $("symbol").textContent = c.s;
+  $("nameJa").textContent = c.ja;
+  $("nameEn").textContent = c.en;
+  card.classList.toggle("reversed", reversed);
+
+  $("position").textContent = c.ja + "（" + (reversed ? "逆位置" : "正位置") + "）";
+  $("charm").textContent = "「" + t[0] + "」";
+  $("flow").textContent = t[1];
+  $("tip").textContent = t[2];
+  $("note").textContent = "";
+
+  card.classList.add("flipped");
+  $("hint").style.display = "none";
+  setTimeout(() => $("result").classList.add("show"), 700);
+}
+
+function reset() {
+  drawn = false;
+  card.classList.remove("flipped");
+  $("result").classList.remove("show");
+  $("hint").style.display = "";
+}
+
+/* ---- お守り画像（スマホの待ち受けサイズ 1080×1920） ---- */
+function wrap(ctx, text, maxW) {
+  const lines = []; let line = "";
+  for (const ch of text) {
+    const test = line + ch;
+    if (ctx.measureText(test).width > maxW && line && !"。、」".includes(ch)) {
+      lines.push(line); line = ch;
+    } else { line = test; }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+async function makeImage() {
+  const { c, reversed, t } = current;
+  const W = 1080, H = 1920;
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d");
+  const FONT = '"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+
+  try { await document.fonts.load('700 88px "Shippori Mincho"', t[0] + c.ja + "逆位置正位置来年のお守り2027"); } catch (e) {}
+
+  const bg = ctx.createRadialGradient(W/2, 0, 100, W/2, 0, H);
+  bg.addColorStop(0, "#2b2257"); bg.addColorStop(0.6, "#15112b");
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = "#c9a45c";
+  ctx.lineWidth = 3; ctx.strokeRect(60, 60, W - 120, H - 120);
+  ctx.lineWidth = 1; ctx.strokeRect(78, 78, W - 156, H - 156);
+
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+
+  ctx.font = "150px sans-serif";
+  ctx.fillText(c.s, W/2, 520);
+
+  ctx.fillStyle = "#b8b0d0";
+  ctx.font = "400 44px " + FONT;
+  ctx.fillText(c.ja + "（" + (reversed ? "逆位置" : "正位置") + "）", W/2, 680);
+
+  ctx.fillStyle = "#c9a45c";
+  ctx.font = "700 88px " + FONT;
+  const lines = wrap(ctx, t[0], 800);
+  const lh = 150;
+  const top = 1000 - ((lines.length - 1) * lh) / 2;
+  lines.forEach((l, i) => ctx.fillText(l, W/2, top + i * lh));
+
+  ctx.fillStyle = "#b8b0d0";
+  ctx.font = "400 36px " + FONT;
+  ctx.fillText("2027年  来年のお守り", W/2, H - 180);
+
+  return new Promise(res => cv.toBlob(res, "image/png"));
+}
+
+async function save() {
+  if (!current) return;
+  const blob = await makeImage();
+  const file = new File([blob], "omamori-2027.png", { type: "image/png" });
+
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; }
+    catch (e) { if (e.name === "AbortError") return; }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "omamori-2027.png";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  $("note").textContent = "保存されない場合は、画像を長押ししてください。";
+}
+
+card.addEventListener("click", draw);
+$("again").addEventListener("click", reset);
+$("save").addEventListener("click", save);
+</script>
+</body>
+</html>
