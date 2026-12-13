@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>お誕生日おめでとう！一年おみくじ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root { --night:#15112b; --ink:#2a2140; --paper:#efe6d2; --gold:#c9a45c; --mist:#b8b0d0; }
+* { box-sizing: border-box; }
+body {
+  margin:0; min-height:100vh;
+  background: radial-gradient(ellipse at 50% 0%, #2b2257 0%, var(--night) 60%);
+  color:var(--paper);
+  font-family:"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif;
+  line-height:1.9;
+  display:flex; flex-direction:column; align-items:center;
+  padding:40px 20px 60px; text-align:center;
+}
+h1 { font-size:1.5rem; letter-spacing:.15em; margin:0 0 6px; font-weight:700; }
+.lead { color:var(--mist); margin:0 0 32px; font-size:.95rem; }
+
+/* 結び文 → 開いた紙 */
+.fold { border:0; background:none; padding:0; cursor:pointer; }
+.fold:focus-visible { outline:2px solid var(--gold); outline-offset:8px; }
+.fold[disabled] { cursor:default; }
+.sheet {
+  position:relative; margin:0 auto;
+  width:76px; height:210px;
+  background:var(--paper);
+  border:2px solid var(--gold); border-radius:3px;
+  box-shadow:0 10px 30px rgba(0,0,0,.5);
+  transition:width 1s cubic-bezier(.3,.7,.2,1), height 1s cubic-bezier(.3,.7,.2,1);
+  overflow:hidden;
+}
+.sheet::before {              /* 折り目 */
+  content:""; position:absolute; inset:0;
+  background:repeating-linear-gradient(to bottom, transparent 0 40px, rgba(42,33,64,.16) 40px 42px);
+  transition:opacity .6s .2s;
+}
+.band {                       /* 結び目の帯 */
+  position:absolute; left:-4px; right:-4px; top:44%; height:20px;
+  background:var(--gold);
+  box-shadow:0 2px 6px rgba(0,0,0,.25);
+  transition:opacity .5s, transform .5s;
+}
+.charm-v {
+  position:absolute; inset:0;
+  display:flex; align-items:center; justify-content:center;
+  writing-mode:vertical-rl;
+  color:var(--ink); font-weight:700;
+  font-size:1.45rem; letter-spacing:.1em; line-height:1.8;
+  opacity:0; transition:opacity .8s .6s;
+}
+.fold.open .sheet { width:170px; height:520px; }
+.fold.open .sheet::before { opacity:0; }
+.fold.open .band { opacity:0; transform:scaleX(0); }
+.fold.open .charm-v { opacity:1; }
+
+.hint { margin-top:24px; color:var(--mist); font-size:.9rem; }
+
+.result { max-width:30rem; width:100%; margin-top:36px; display:none; }
+.result.show { display:block; }
+.block { text-align:left; margin-bottom:22px; }
+.block h2 { font-size:.9rem; font-weight:400; color:var(--gold); margin:0 0 2px; }
+.block p { margin:0; white-space:pre-line; }
+.actions { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:28px; }
+.btn { background:none; color:var(--gold); border:1px solid var(--gold); border-radius:999px; padding:8px 26px; font:inherit; cursor:pointer; }
+.btn:hover { background:rgba(201,164,92,.15); }
+.btn.primary { background:var(--gold); color:var(--night); }
+.btn.primary:hover { background:#d8b774; }
+.btn:focus-visible { outline:2px solid var(--paper); outline-offset:3px; }
+.note { color:var(--mist); font-size:.8rem; margin-top:12px; min-height:1.4em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet, .sheet::before, .band, .charm-v { transition:none; }
+}
+</style>
+</head>
+<body>
+
+<h1>お誕生日おめでとう！<br>一年おみくじ</h1>
+<p class="lead">この一年のことを思い浮かべながら、紙を開いてね。</p>
+
+<button class="fold" id="fold" aria-label="結び文を開く">
+  <div class="sheet">
+    <div class="charm-v" id="charmV"></div>
+    <div class="band"></div>
+  </div>
+</button>
+<p class="hint" id="hint">結び文をタップして開く</p>
+
+<section class="result" id="result" aria-live="polite">
+  <div class="block"><h2>運勢</h2><p id="flow"></p></div>
+  <div class="block"><h2>ラッキーアクション</h2><p id="tip"></p></div>
+  <div class="actions">
+    <button class="btn primary" id="save">結果を画像で保存</button>
+    <button class="btn" id="again">もう一度引く</button>
+  </div>
+  <p class="note" id="note"></p>
+</section>
+
+<script>
+// [一言, 運勢, ラッキーアクション]
+const MESSAGES = [
+ ["スーパーラッキー","めっちゃラッキーです。鼻血が出るほどラッキー。景気付けに今思い浮かんだものを食べましょう。","神社へ行く。ますます運気向上"],
+ ["ハイパーラッキー","ちょっと信じられないくらいラッキーです。家の中スキップで一周するレベル。でも油断せず健康診断には行こう。","R-1を飲む。風邪知らず"],
+ ["エクストリームラッキー","5000年に一度レベルのラッキー。すごい一年だぞ。宝くじを買ってみよう。","姉に100000000000000円プレゼント"],
+ ["トルネードラッキー","ラッキーすぎてワクワクしちゃう一年。\nとりあえず今夜はお祝いだ🥂乾杯","らららぞうきんを歌う"],
+ ["ワクワクワクワキラッキー","色々盛り上がる一年。テンション上げてこう！脇の匂いには気をつけよう","KOC2026決勝のジェラードンのコントを見る"],
+ ["ハッピーラッキーフェスティバル","ハッピーでラッキーな一年だ！やったあ！幸運🤞🤞🤞","ダイソーの「ハッピープライスパラダイス」に合わせて踊る"],
+ ["幸運の湯","体が勝手に踊り出すほどハッピー！","裸で風呂に入る"],
+ ["最強剛（さいきょうつよし）","これであなたも強そう","これをあなたの名前にします"],
+ ["ぱちぱちぱちをパーティ","お口の中がぱっちぱちで嬉しいナ！","ホッピングシャワーを食べながら感謝の拍手1万回"],
+ ["最強のラッキーイヤー","もう怖いものはない。最強の運を片手にこの一年を楽しむが良い！！！","シナぷしゅを見る"]
+];
+
+const $ = id => document.getElementById(id);
+const fold = $("fold");
+let opened = false, current = null, lastIdx = -1;
+
+function openPaper() {
+  if (opened) return;
+  opened = true;
+  let idx;
+  do { idx = Math.floor(Math.random() * MESSAGES.length); } while (idx === lastIdx && MESSAGES.length > 1);
+  lastIdx = idx;
+  current = MESSAGES[idx];
+  $("charmV").textContent = current[0];
+  $("flow").textContent = current[1];
+  $("tip").textContent = current[2];
+  $("note").textContent = "";
+  fold.classList.add("open");
+  fold.disabled = true;
+  $("hint").style.display = "none";
+  setTimeout(() => $("result").classList.add("show"), 1100);
+}
+
+function reset() {
+  opened = false;
+  fold.classList.remove("open");
+  fold.disabled = false;
+  $("result").classList.remove("show");
+  $("hint").style.display = "";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+/* ---- お守り画像（スマホの待ち受けサイズ 1080×1920） ---- */
+function wrap(ctx, text, maxW) {
+  const lines = []; let line = "";
+  for (const ch of text) {
+    const test = line + ch;
+    if (ctx.measureText(test).width > maxW && line && !"。、」".includes(ch)) {
+      lines.push(line); line = ch;
+    } else { line = test; }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+async function makeImage() {
+  const W = 1080, H = 1920;
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d");
+  const FONT = '"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+
+  try { await document.fonts.load('700 88px "Shippori Mincho"', current[0] + "この一年の運勢お誕生日おめでとう"); } catch (e) {}
+
+  const bg = ctx.createRadialGradient(W/2, 0, 100, W/2, 0, H);
+  bg.addColorStop(0, "#2b2257"); bg.addColorStop(0.6, "#15112b");
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = "#c9a45c";
+  ctx.lineWidth = 3; ctx.strokeRect(60, 60, W - 120, H - 120);
+  ctx.lineWidth = 1; ctx.strokeRect(78, 78, W - 156, H - 156);
+
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+
+  ctx.fillStyle = "#b8b0d0";
+  ctx.font = "400 44px " + FONT;
+  ctx.fillText("この一年の運勢", W/2, 640);
+  ctx.fillStyle = "#c9a45c";
+  ctx.fillRect(W/2 - 40, 700, 80, 3);
+
+  ctx.font = "700 88px " + FONT;
+  const lines = wrap(ctx, current[0], 800);
+  const lh = 150;
+  const top = 1000 - ((lines.length - 1) * lh) / 2;
+  lines.forEach((l, i) => ctx.fillText(l, W/2, top + i * lh));
+
+  ctx.fillStyle = "#b8b0d0";
+  ctx.font = "400 36px " + FONT;
+  ctx.fillText("お誕生日おめでとう", W/2, H - 180);
+
+  return new Promise(res => cv.toBlob(res, "image/png"));
+}
+
+async function save() {
+  if (!current) return;
+  const blob = await makeImage();
+  const file = new File([blob], "omikuji-birthday.png", { type: "image/png" });
+
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; }
+    catch (e) { if (e.name === "AbortError") return; }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "omikuji-birthday.png";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  $("note").textContent = "保存されない場合は、画像を長押ししてください。";
+}
+
+fold.addEventListener("click", openPaper);
+$("again").addEventListener("click", reset);
+$("save").addEventListener("click", save);
+</script>
+</body>
+</html>
