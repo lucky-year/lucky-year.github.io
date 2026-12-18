@@ -4,6 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>2027年 来年のお守りみくじ</title>
+<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-MCFSF2CV"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  dataLayer.push({'gtm.start': new Date().getTime(), event: 'gtm.js'});
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -73,6 +80,8 @@ h1 { font-size:1.5rem; letter-spacing:.15em; margin:0 0 6px; font-weight:700; co
 .btn:focus-visible { outline:2px solid var(--gold); outline-offset:3px; }
 .note { color:var(--mist); font-size:.8rem; margin-top:12px; min-height:1.4em; }
 
+.foot { margin-top:48px; font-size:.75rem; color:var(--mist); }
+
 body::before { content:""; position:fixed; inset:10px; border:1px solid var(--gold); pointer-events:none; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -102,6 +111,8 @@ body::before { content:""; position:fixed; inset:10px; border:1px solid var(--go
   </div>
   <p class="note" id="note"></p>
 </section>
+
+<footer class="foot">アクセス解析にGoogleアナリティクスを使っています。</footer>
 
 <script>
 // [お守りの一言, 来年の流れ, 心がけ]
@@ -153,6 +164,12 @@ const MESSAGES = [
 ];
 
 const $ = id => document.getElementById(id);
+
+// GTM用のイベント送信（GTM側で、このイベント名のトリガーを作ります）
+function track(name) {
+  window.dataLayer = window.dataLayer || [];
+  window.dataLayer.push({ event: name });
+}
 const fold = $("fold");
 let opened = false, current = null;
 
@@ -165,6 +182,7 @@ function openPaper() {
   $("tip").textContent = current[2];
   $("note").textContent = "";
   fold.classList.add("open");
+  track("paper_open");
   fold.disabled = true;
   $("hint").style.display = "none";
   setTimeout(() => $("result").classList.add("show"), 1100);
@@ -236,7 +254,7 @@ async function save() {
   const file = new File([blob], "omamori-2027.png", { type: "image/png" });
 
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file] }); return; }
+    try { await navigator.share({ files: [file] }); track("image_save"); return; }
     catch (e) { if (e.name === "AbortError") return; }
   }
   const url = URL.createObjectURL(blob);
@@ -244,6 +262,7 @@ async function save() {
   a.href = url; a.download = "omamori-2027.png";
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  track("image_save");
   $("note").textContent = "保存されない場合は、画像を長押ししてください。";
 }
 
