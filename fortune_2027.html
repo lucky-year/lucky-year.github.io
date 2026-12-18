@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2027年 来年のお守りみくじ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root { --bg:#fbf7ef; --ink:#2a2420; --paper:#fffdf8; --gold:#c9a45c; --red:#c8352b; --mist:#8a7f75; }
+* { box-sizing: border-box; }
+body {
+  margin:0; min-height:100vh;
+  background: var(--bg);
+  color:var(--ink);
+  font-family:"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif;
+  line-height:1.9;
+  display:flex; flex-direction:column; align-items:center;
+  padding:40px 20px 60px; text-align:center;
+}
+h1 { font-size:1.5rem; letter-spacing:.15em; margin:0 0 6px; font-weight:700; color:var(--red); }
+.lead { color:var(--mist); margin:0 0 32px; font-size:.95rem; }
+
+/* 結び文 → 開いた紙 */
+.fold { border:0; background:none; padding:0; cursor:pointer; }
+.fold:focus-visible { outline:2px solid var(--gold); outline-offset:8px; }
+.fold[disabled] { cursor:default; }
+.sheet {
+  position:relative; margin:0 auto;
+  width:76px; height:210px;
+  background:var(--paper);
+  border:2px solid var(--gold); border-radius:3px;
+  box-shadow:0 8px 24px rgba(42,36,32,.18);
+  transition:width 1s cubic-bezier(.3,.7,.2,1), height 1s cubic-bezier(.3,.7,.2,1);
+  overflow:hidden;
+}
+.sheet::before {              /* 折り目 */
+  content:""; position:absolute; inset:0;
+  background:repeating-linear-gradient(to bottom, transparent 0 40px, rgba(42,36,32,.12) 40px 42px);
+  transition:opacity .6s .2s;
+}
+.band {                       /* 結び目の帯 */
+  position:absolute; left:-4px; right:-4px; top:44%; height:20px;
+  background:var(--red);
+  box-shadow:0 2px 6px rgba(0,0,0,.2);
+  transition:opacity .5s, transform .5s;
+}
+.charm-v {
+  position:absolute; inset:0;
+  display:flex; align-items:center; justify-content:center;
+  writing-mode:vertical-rl;
+  color:var(--ink); font-weight:700;
+  font-size:1.45rem; letter-spacing:.1em; line-height:1.8;
+  opacity:0; transition:opacity .8s .6s;
+}
+.fold.open .sheet { width:170px; height:520px; }
+.fold.open .sheet::before { opacity:0; }
+.fold.open .band { opacity:0; transform:scaleX(0); }
+.fold.open .charm-v { opacity:1; }
+
+.hint { margin-top:24px; color:var(--mist); font-size:.9rem; }
+
+.result { max-width:30rem; width:100%; margin-top:36px; display:none; }
+.result.show { display:block; }
+.block { text-align:left; margin-bottom:22px; }
+.block h2 { font-size:.9rem; font-weight:400; color:var(--red); margin:0 0 2px; }
+.block p { margin:0; }
+.actions { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:28px; }
+.btn { background:none; color:var(--red); border:1px solid var(--red); border-radius:999px; padding:8px 26px; font:inherit; cursor:pointer; }
+.btn:hover { background:rgba(200,53,43,.08); }
+.btn.primary { background:var(--red); color:#fff; }
+.btn.primary:hover { background:#b02b22; }
+.btn:focus-visible { outline:2px solid var(--gold); outline-offset:3px; }
+.note { color:var(--mist); font-size:.8rem; margin-top:12px; min-height:1.4em; }
+
+body::before { content:""; position:fixed; inset:10px; border:1px solid var(--gold); pointer-events:none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet, .sheet::before, .band, .charm-v { transition:none; }
+}
+</style>
+</head>
+<body>
+
+<h1>来年のお守りみくじ</h1>
+<p class="lead">来年のことを思い浮かべながら、紙を開いてください。</p>
+
+<button class="fold" id="fold" aria-label="結び文を開く">
+  <div class="sheet">
+    <div class="charm-v" id="charmV"></div>
+    <div class="band"></div>
+  </div>
+</button>
+<p class="hint" id="hint">結び文をタップして開く</p>
+
+<section class="result" id="result" aria-live="polite">
+  <div class="block"><h2>来年の流れ</h2><p id="flow"></p></div>
+  <div class="block"><h2>心がけ</h2><p id="tip"></p></div>
+  <div class="actions">
+    <button class="btn primary" id="save">お守りを画像で保存</button>
+    <button class="btn" id="again">もう一度引く</button>
+  </div>
+  <p class="note" id="note"></p>
+</section>
+
+<script>
+// [お守りの一言, 来年の流れ, 心がけ]
+const MESSAGES = [
+ ["一歩踏み出すと吉","新しいことを始めるのに向いた一年です。準備が足りない気がしても大丈夫。動いてみて初めて見える景色が、きっとあります。","気になっていたけど手をつけられなかったことを、まずは小さく試してみましょう。"],
+ ["焦らないのが吉","ゆっくり進みたい気持ちが出てくる一年です。迷う日があっても大丈夫。立ち止まって考えた分だけ、道がはっきりしてきます。","何かを決める前に、一晩ゆっくり眠りましょう。"],
+ ["準備万端！進んで吉","やりたいことを形にしやすい一年です。必要なものは、思っているよりすでに手元にあります。","やりたいことを、一行で書き出してみましょう。"],
+ ["ひとつに絞ると吉","あれもこれもと頑張りすぎて、少し疲れやすい一年かもしれません。ひとつに集中すれば、あなたらしい力が戻ってきます。","来年やらないことを、ひとつ決めてみましょう。"],
+ ["静かな時間を持つと吉","直感が冴える一年です。焦って答えを出さなくても、心の中ではもう分かっていることがあります。","一日五分、ぼんやりする時間をつくりましょう。"],
+ ["自分の気持ちを信じて吉","周りの声に揺れやすい一年かもしれません。でも、あなたの気持ちはちゃんとあなたの中にあります。霧は、きっと晴れていきます。","決められないことは、紙に書いて眺めてみましょう。"],
+ ["吉！育ててきたものが、花開く","大切に育ててきたものが、実りを迎える一年です。人からの好意も、安心して受け取ってください。","もらった親切を、素直に受け取りましょう。"],
+ ["自分を満たすと吉","人のために頑張りすぎて、疲れやすい一年かもしれません。自分を大切にすることが、結局まわりの人のためにもなります。","週に一度、自分だけの時間を予約しましょう。"],
+ ["これまでの積み重ねを信じて吉","これまで築いてきた土台が、しっかり役立つ一年です。任された役割にも、安心して向き合えます。","続けていることを、ひとつ記録してみましょう。"],
+ ["肩の力をふっとぬいて吉","頑張りすぎて、少し力が入りやすい一年かもしれません。ゆるめた分だけ、周りとの関係も楽になります。","自分に「お疲れ様」と呟いてみましょう。好きな飲み物を用意しても◎"],
+ ["信じられる人との縁が吉","学びや、信頼できる人との縁が支えになる一年です。基本に立ち返ると、道が見えてきます。","尊敬する人に、新年のご挨拶がてら連絡してみましょう。一言でも◎"],
+ ["あなたに合うやり方が吉","みんなが選ぶ道が、自分には合わないと感じる日もあるかもしれませんが、あなたに合うやり方を探してOK。自分の道を信じて。","「こうすべき」を、ひとつ手放してみましょう。"],
+ ["心が向くほうを選んで吉","出会いや大切な選択の一年です。心が惹かれるほうを選べば、納得のいく結果につながります。","選ぶ前に、「どちらが楽しみか」を自分に聞いてみましょう。"],
+ ["気持ちを伝えると吉","言えなかった気持ちが、小さなすれ違いにつながるかもしれません。ぎこちなくても、伝えた分だけ近づけます。","大切な人に、ありがとうをひとつ伝えましょう。"],
+ ["進んで吉","望んだ方向に向かって進みやすい一年です。追い風が背中を押してくれます。迷いがあっても、動き出すうちに進む方向が見えてきます。","目標を、今月の一歩に分けてみましょう。"],
+ ["急がば回れで吉","焦って空回りしやすい一年かもしれません。一度立ち止まって方向を確かめれば、また進みやすくなります。","動く前に、行き先を紙に書いてみましょう。"],
+ ["やさしさを意識すると吉","穏やかに向き合うことで、むずかしかったことが好転する一年です。粘り強さが、ちゃんと味方になってくれます。","イライラしたら、深呼吸を三回しましょう。"],
+ ["弱さを隠さず吉","自信が揺らぐ日もあるかもしれません。でも、そんな自分を認めたときから、力はゆっくり戻ってきます。","できたことを、夜にひとつ数えましょう。"],
+ ["ひとりの時間を持つと吉","静かな時間のなかで、本当に大切なものが見えてくる一年です。そこで得た気づきは、周りの人の助けにもなります。","月に一度、ひとりで過ごす時間をつくりましょう。"],
+ ["思いを外に出すと吉","ひとりで抱え込む時間が長くなりすぎていませんか。思いを紙に書いたり、人に話してみたりすることで気持ちがふっとやわらぐ一年です。","今の気持ちを言葉にして書いてみる。"],
+ ["流れにのって吉","流れが良い方向に変わる一年です。チャンスが来たら、軽やかに受け取ってみてください。","お誘いがあったら乗ってみましょう。"],
+ ["待つことも吉","うまく進まない時期があっても、一時的なものです。待つことも大切な力です。","うまくいかない日は、早めに休みましょう。"],
+ ["誠実さが吉","誠実に積み重ねてきたことが、静かに報われる一年です。バランスよく物事が整っていきます。","迷ったら、「胸を張れるほう」を選びましょう。"],
+ ["別の見方を覗いて吉","ひとつの見方にとらわれやすい一年かもしれません。別の声にも耳を傾ければ、公平なあなたに戻れます。","決める前に、反対の立場で考えてみましょう。"],
+ ["待つ時間を大事にすると吉","動けない時間は、物事を違う角度から見るチャンスです。待つことで、新しい道がひらける一年です。","いつもと違う道で、帰ってみましょう。"],
+ ["動いてみると吉","十分に待った日々に、ひと区切りがつく一年です。心が動きたがっているなら、そっと背中を押してあげてください。","先延ばしにしていたことを、ひとつ動かしましょう。"],
+ ["手放して吉","ひとつの区切りが、次のステージにつながる一年です。手放した分だけ、新しい風が入ってきます。","手放すものを、ひとつ選んで片づけましょう。"],
+ ["変化が吉","変化がこの先の良い流れにつながりやすい年。変化に不安を感じる日もあるかもしれませんが、春はちゃんと来ます。","変えたいことを、ほんの少しだけ変えてみましょう。"],
+ ["無理せずが吉","心と暮らしが、少しずつ整っていく一年です。無理のないペースが、あなたを運んでくれます。","朝晩のルーティンを、ひとつ整えましょう。"],
+ ["余白を作ると吉","ついつい踏ん張りすぎてしまうかもしれません。休むことも、整える大切な時間です。","予定をひとつ減らしてみましょう。"],
+ ["気づくことが吉","つい頼ってしまうものや、手放せない気持ちに気づく一年です。気づけたことが、自由になる一歩になります。","やめたい習慣を、ひとつ書き出してみましょう。"],
+ ["適度な距離が吉","縛られていたものから、自由になれる一年です。気づいた人から、ゆっくり軽くなっていけます。","離れたいものから、一日だけ距離を置いてみましょう。"],
+ ["変化を受け入れると吉","思いがけない変化が、新しい風を通してくれる一年です。重たかったものが手放せて、前より身軽になれます。","予定が崩れたら、「ここから何ができる」と考えてみましょう。"],
+ ["早めのケアが吉","気になっている小さなことに、早めに手を当てる一年です。早く気づけば、大ごとにはなりません。","後回しにしていることを、ひとつ片づけましょう。"],
+ ["自分の願いに素直になると吉","少しずつ、希望が見えてくる一年です。大きな夢でなくても、小さな光を信じるほど道が見えてきます。","願いごとを、声に出して言ってみましょう。"],
+ ["小さな幸せに気づくと吉","遠い目標より、身近な小さな喜びを集めてみてください。実はたくさんの幸せが既にあなたを包んでいることに気づくはず。","今日うれしかったことを、ひとつ書きましょう。"],
+ ["焦らないことが吉","気持ちが揺れやすい一年かもしれません。結論を急がなくて大丈夫です。時間とともに、少しずつ満ちていきます。","不安は、夜ではなく朝に考えましょう。"],
+ ["もやが晴れて吉","わからなかったことが、少しずつ見えてくる一年です。気持ちも、ようやく言葉になっていきます。","気づいたことを、そのままメモしましょう。"],
+ ["笑顔が吉","努力が実り、笑顔が増える一年です。あなたの明るさが、周りの人の力にもなります。","うれしい報告を、人に伝えましょう。"],
+ ["休憩を大事にすると吉","元気が出にくい日は、少し休んでも大丈夫。ゆっくり顔を上げれば、また光は戻ってきます。","日の光を、五分浴びましょう。"],
+ ["リスタートが吉","過去の経験が力になる一年です。もう一度チャレンジしたいことがあれば、今がそのときです。","昔あきらめたことを、少しだけ再開してみましょう。"],
+ ["過去を手放して吉","過去を振り返って、気持ちが重くなる日もあるかもしれません。自分を許すほど、前が軽くなります。","自分に「よくやったね」と言ってあげましょう。"],
+ ["これまでを信じて吉","これまでの歩みが、ひとつのかたちになる一年です。次の新しい目標も、自然と見えてきます。","来年の自分に、手紙を書いてみましょう。"],
+ ["丁寧さが吉","あと一歩で届きそうな一年です。急がず丁寧に整えれば、きちんと完成に近づけます。","途中のものを、ひとつ完成させましょう。"]
+];
+
+const $ = id => document.getElementById(id);
+const fold = $("fold");
+let opened = false, current = null;
+
+function openPaper() {
+  if (opened) return;
+  opened = true;
+  current = MESSAGES[Math.floor(Math.random() * MESSAGES.length)];
+  $("charmV").textContent = current[0];
+  $("flow").textContent = current[1];
+  $("tip").textContent = current[2];
+  $("note").textContent = "";
+  fold.classList.add("open");
+  fold.disabled = true;
+  $("hint").style.display = "none";
+  setTimeout(() => $("result").classList.add("show"), 1100);
+}
+
+function reset() {
+  opened = false;
+  fold.classList.remove("open");
+  fold.disabled = false;
+  $("result").classList.remove("show");
+  $("hint").style.display = "";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+/* ---- お守り画像（スマホの待ち受けサイズ 1080×1920） ---- */
+function wrap(ctx, text, maxW) {
+  const lines = []; let line = "";
+  for (const ch of text) {
+    const test = line + ch;
+    if (ctx.measureText(test).width > maxW && line && !"。、」".includes(ch)) {
+      lines.push(line); line = ch;
+    } else { line = test; }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+async function makeImage() {
+  const W = 1080, H = 1920;
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d");
+  const FONT = '"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif';
+
+  try { await document.fonts.load('700 88px "Shippori Mincho"', current[0] + "来年のお守り2027年"); } catch (e) {}
+
+  ctx.fillStyle = "#fbf7ef"; ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = "#c8352b";
+  ctx.lineWidth = 4; ctx.strokeRect(60, 60, W - 120, H - 120);
+  ctx.strokeStyle = "#c9a45c";
+  ctx.lineWidth = 1; ctx.strokeRect(78, 78, W - 156, H - 156);
+
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+
+  ctx.fillStyle = "#8a7f75";
+  ctx.font = "400 44px " + FONT;
+  ctx.fillText("来年のお守り", W/2, 640);
+  ctx.fillStyle = "#c8352b";
+  ctx.fillRect(W/2 - 40, 700, 80, 3);
+
+  ctx.fillStyle = "#2a2420";
+  ctx.font = "700 88px " + FONT;
+  const lines = wrap(ctx, current[0], 800);
+  const lh = 150;
+  const top = 1000 - ((lines.length - 1) * lh) / 2;
+  lines.forEach((l, i) => ctx.fillText(l, W/2, top + i * lh));
+
+  ctx.fillStyle = "#8a7f75";
+  ctx.font = "400 36px " + FONT;
+  ctx.fillText("2027年", W/2, H - 180);
+
+  return new Promise(res => cv.toBlob(res, "image/png"));
+}
+
+async function save() {
+  if (!current) return;
+  const blob = await makeImage();
+  const file = new File([blob], "omamori-2027.png", { type: "image/png" });
+
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; }
+    catch (e) { if (e.name === "AbortError") return; }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "omamori-2027.png";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  $("note").textContent = "保存されない場合は、画像を長押ししてください。";
+}
+
+fold.addEventListener("click", openPaper);
+$("again").addEventListener("click", reset);
+$("save").addEventListener("click", save);
+</script>
+</body>
+</html>
